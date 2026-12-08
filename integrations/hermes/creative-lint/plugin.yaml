@@ -1,0 +1,5 @@
+name: creative-lint
+version: 0.1.0
+description: "Lints Remotion files after Hermes writes or patches them and appends creative-lint findings to the tool result, so the agent fixes them on its next step."
+hooks:
+  - transform_tool_result
