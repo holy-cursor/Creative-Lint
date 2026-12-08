@@ -175,8 +175,13 @@ function serve(getRoot: () => string): Promise<{ server: Server; port: number }>
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: (server.address() as { port: number }).port })));
 }
 
-/** Remotion's cached chrome-headless-shell, else Chrome or Edge from the system. */
+/** CREATIVE_LINT_CHROME if set, else Remotion's cached chrome-headless-shell, else Chrome or Edge from the system. */
 export async function launch(projectDir: string): Promise<Browser> {
+  const forced = process.env.CREATIVE_LINT_CHROME;
+  if (forced) {
+    if (!existsSync(forced)) throw new Error(`CREATIVE_LINT_CHROME points to ${forced}, which does not exist.`);
+    return chromium.launch({ executablePath: forced, headless: true });
+  }
   const base = join(resolve(projectDir), "node_modules", ".remotion", "chrome-headless-shell");
   if (existsSync(base)) {
     for (const plat of readdirSync(base)) {
@@ -197,7 +202,7 @@ export async function launch(projectDir: string): Promise<Browser> {
       /* try next */
     }
   }
-  throw new Error("No Chromium found. Render once with Remotion (it downloads chrome-headless-shell) or install Chrome.");
+  throw new Error("No Chromium found. Install Chrome or Edge, render once with Remotion (it downloads chrome-headless-shell), or set CREATIVE_LINT_CHROME to the path of a Chrome/Chromium executable.");
 }
 
 async function waitReady(page: Page, timeoutMs = 60000): Promise<void> {
@@ -376,6 +381,19 @@ export class ProbeSession {
     await this.browser.close().catch(() => {});
     this.server.close();
     await removeBundle(this.root.dir);
+  }
+}
+
+/** The compositions a Remotion project registers (bundles the project and reads them in the page). */
+export async function listRemotionCompositions(opts: ProbeOptions): Promise<{ id: string; width: number; height: number; fps: number; durationInFrames: number }[]> {
+  sweepStaleBundles();
+  const bundleDir = opts.bundleDir ?? (await bundleProject(opts));
+  const session = await ProbeSession.open(opts.projectDir, bundleDir, opts.onLog ?? (() => {}));
+  try {
+    return (await session.compositions()).map(({ id, width, height, fps, durationInFrames }) => ({ id, width, height, fps, durationInFrames }));
+  } finally {
+    await session.close();
+    if (!opts.bundleDir) await removeBundle(bundleDir);
   }
 }
 

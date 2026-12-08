@@ -14,7 +14,7 @@ import { runRules } from "./core/rules.js";
 import { formatFrameFinding } from "./core/diagnostics.js";
 
 interface Args {
-  cmd: "probe" | "check" | "run";
+  cmd: "probe" | "check" | "run" | "compositions";
   target: string;
   flags: Record<string, string | true>;
 }
@@ -33,11 +33,12 @@ function parse(argv: string[]): Args {
     } else pos.push(a);
   }
   const first = pos[0];
-  if (first === "probe" || first === "check") return { cmd: first, target: pos[1] ?? "", flags };
+  if (first === "probe" || first === "check" || first === "compositions") return { cmd: first, target: pos[1] ?? "", flags };
   return { cmd: "run", target: first ?? "", flags };
 }
 
 const USAGE = `usage:
+  creative-lint compositions <projectDir> [--json]   (list composition ids for --composition)
   creative-lint lint <file|dir>... [--json]   (the 6 code rules on source files; run this and the frame probe)
   creative-lint <projectDir> --composition <id> [--from N] [--to N] [--out timeline.json] [--json] [--verbose]
     (HyperFrames projects: --composition is optional, default = the whole video; a scene id checks one scene)
@@ -65,6 +66,23 @@ function report(tl: Timeline, findings: Finding[], asJson: boolean): void {
     console.log(formatFrameFinding(f));
   }
   console.log(`\n${findings.length} finding(s): ${errors} error(s), ${findings.length - errors} warning(s)`);
+}
+
+async function listCompositions(dir: string, hyperframes: boolean, entry: string | undefined, log: (m: string) => void) {
+  if (hyperframes) {
+    const { HyperframesSession } = await import("./adapters/hyperframes/probe.js");
+    const session = await HyperframesSession.open(dir, log);
+    try {
+      return (await session.compositions()).map((c) => ({ id: c.id, width: Math.round(c.width), height: Math.round(c.height), fps: c.fps,
+        durationInFrames: Math.max(1, Math.round((c.end - c.start) * c.fps)), root: c.root }));
+    } finally {
+      await session.close();
+    }
+  }
+  const { listRemotionCompositions } = await import("./adapters/remotion/probe.js");
+  const opts: Parameters<typeof listRemotionCompositions>[0] = { projectDir: dir, composition: "", onLog: log };
+  if (entry) opts.entryPoint = entry;
+  return (await listRemotionCompositions(opts)).map((c) => ({ ...c, root: false }));
 }
 
 async function main(): Promise<number> {
@@ -119,8 +137,14 @@ async function main(): Promise<number> {
     const composition = args.flags.composition;
     const { isHyperframesProject } = await import("./adapters/hyperframes/source-map.js");
     const hyperframes = isHyperframesProject(resolve(args.target));
-    if (typeof composition !== "string" && !hyperframes) {
-      console.error("--composition <id> is required\n" + USAGE);
+    if (args.cmd === "compositions" || (typeof composition !== "string" && !hyperframes)) {
+      const list = await listCompositions(resolve(args.target), hyperframes, typeof args.flags.entry === "string" ? args.flags.entry : undefined, log);
+      if (args.cmd === "compositions") {
+        if (asJson) process.stdout.write(JSON.stringify(list, null, 2) + "\n");
+        else for (const c of list) console.log(`${c.id}  ${c.width}x${c.height} @ ${c.fps}fps  ${c.durationInFrames} frames${c.root ? "  (whole video, the default)" : ""}`);
+        return 0;
+      }
+      console.error(`--composition <id> is required. Compositions in this project: ${list.map((c) => c.id).join(", ") || "(none found)"}`);
       return 2;
     }
     const t0 = Date.now();

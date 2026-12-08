@@ -10,12 +10,18 @@ git clone https://github.com/holy-cursor/Creative-Lint.git creative-lint
 cd creative-lint && npm install && npm run build
 ```
 
-Needs Node 20.19+, 22.13+ or 24+ and Chrome or Edge (or Remotion's cached chrome-headless-shell in the project).
+Needs Node 20.19 or newer and Chrome or Edge (or Remotion's cached chrome-headless-shell in the project).
+On Node 22.0 to 22.12, npm prints an `EBADENGINE` warning for `eslint-visitor-keys`. It is expected and harmless:
+install, build, the code rules and the probe all run on 22.12. Do not install another Node for it.
+If no browser is found, set `CREATIVE_LINT_CHROME` to the path of a Chrome or Chromium executable.
 Below, `CL` means `node <absolute path to this checkout>/dist/cli.js`. Not on npm yet: do not run `npx creative-lint`.
 
 ## 2. Check a project
 
 Two steps, and you need both: they catch different bugs.
+
+Find the composition ids first: `CL compositions <projectDir>` lists them (id, size, fps, frames). Running the
+probe without `--composition` on a Remotion project also prints the list.
 
 1. Code rules (Remotion source): `CL lint <projectDir>/src`. Reads the code only, in seconds. Finds bad
    `interpolate` ranges, hardcoded fps, eased stops between moves, Series duration mismatches.
@@ -23,7 +29,8 @@ Two steps, and you need both: they catch different bugs.
    - Remotion: `CL <projectDir> --composition <id>` (add `--from N --to N` for a frame range).
    - HyperFrames (index.html with `data-composition-id`): `CL <projectDir>` for the whole video, `--composition <sceneId>` for one scene.
 
-Both take `--json`. Exit code 1 means at least one error. Progress lines are printed only on an interactive
+Mind the paths: `lint` takes the source folder (`<projectDir>/src`) or files; the probe and `compositions` take the
+project root. Both take `--json`. Exit code 1 means at least one error. Progress lines are printed only on an interactive
 terminal (add `--verbose` to force them). A `render-error` finding means the composition threw or showed
 nothing: fix that first, since no other frame finding can be trusted until it renders.
 

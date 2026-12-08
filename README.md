@@ -42,13 +42,16 @@ npm install
 npm run build
 ```
 
-Requirements: Node 20.19+, 22.13+ or 24+ (some ESLint dependencies need those; Node 22.12 also runs and HyperFrames projects were verified on it, but npm prints an EBADENGINE warning), and a Chromium: Remotion's cached
+Requirements: Node 20.19 or newer (on Node 22.0 to 22.12 npm prints an `EBADENGINE` warning for `eslint-visitor-keys`; it is harmless, and everything was verified on 22.12), and a Chromium: Remotion's cached
 `chrome-headless-shell` in the project, or an installed Chrome or Edge.
 
 ## Quick start
 
 ```sh
-# 1. code rules on Remotion source (seconds, no browser)
+# list composition ids (for --composition)
+node <path-to>/creative-lint/dist/cli.js compositions <projectDir>
+
+# 1. code rules on Remotion source (seconds, no browser); takes the source folder, not the project root
 node <path-to>/creative-lint/dist/cli.js lint <projectDir>/src
 
 # 2. frame probe: a Remotion composition, or a whole HyperFrames video
@@ -349,6 +352,10 @@ Element identity is the DOM node itself (WeakMap), so an element keeps its id wh
 
 ## Limits
 
+- `clock-animation` measures a wall-clock animation, so its frame count for the same bug can differ by a frame
+  or two between runs (16 then 15 in one test). Treat the range as approximate; do not snapshot it.
+- The browser is found in this order: `CREATIVE_LINT_CHROME` (path to a Chrome/Chromium executable), Remotion's
+  cached chrome-headless-shell in the project, then installed Chrome, then Edge.
 - Remotion and HyperFrames for the probe. Other frameworks need their own adapter producing the same Timeline IR (`src/core/ir.ts`).
 - HyperFrames: scripts loaded from a CDN (GSAP) must load, or the check fails loudly after one retry instead of
   reporting a clean video. Tweens are read from GSAP only; motion from other libraries is still measured, but has
