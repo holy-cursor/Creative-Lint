@@ -1382,7 +1382,28 @@ export function runRules(
     a.element === b.element && a.frames![0] <= b.frames![1] + pad && b.frames![0] <= a.frames![1] + pad;
   const deduped = findings.filter((f) => !(f.rule === "momentum-reset" && f.frames && freezes.some((z) => near(f, z, 1))))
     .filter((f) => !((f.rule === "momentum-reset" || f.rule === "freeze-frame") && f.frames && exact.some((z) => near(f, z, ctx.opt.maxResetGap))));
-  return groupSimilar(deduped).map((finding) => {
+  // A crash, or a video where nothing was found, is reported as its cause; blank frames are its symptom.
+  const crashed = !!tl.pageErrors?.length;
+  // one scene or the root's own clips may legitimately hold nothing tracked
+  const empty = tl.elements.length === 0 && !tl.partial;
+  const renderErrors: Finding[] = [];
+  // reported even under --rules: a filtered run must not pass a video that crashed
+  if (crashed || empty) {
+    const first = tl.frames[0] ?? 0;
+    renderErrors.push({
+      rule: "render-error",
+      severity: "error",
+      composition: tl.composition,
+      frames: [first, tl.frames[tl.frames.length - 1] ?? first],
+      message: crashed
+        ? `The composition threw while rendering: ${tl.pageErrors!.slice(0, 3).join(" | ")}. Frames after the error cannot be checked; fix the error first, then re-run.`
+        : "No elements were found on any probed frame, so nothing could be checked. Check that the composition returns visible content and does not fail silently.",
+      measured: { pageErrors: tl.pageErrors?.length ?? 0, elements: tl.elements.length },
+    });
+  }
+  if (empty) return renderErrors;
+  const kept = crashed ? deduped.filter((f) => f.rule !== "blank-frames") : deduped;
+  return [...renderErrors, ...groupSimilar(kept)].map((finding) => {
     const element = finding.element ? ctx.byId.get(finding.element) : undefined;
     const source = finding.source ?? element?.source;
     const out: Finding = { ...finding, ...(source ? { source } : {}),

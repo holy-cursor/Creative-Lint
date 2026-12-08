@@ -145,3 +145,20 @@ test("editor config underlines frame findings on their source lines, only when c
   await write(Date.now() - 60_000); // check older than the last save: lines may have moved
   assert.equal((await lint()).length, 0);
 }));
+
+test("lint command: walks a folder, prints file:line findings, exits 1 on an error", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cl-lint-"));
+  try {
+    await writeFile(join(dir, "Bad.tsx"), `import { interpolate } from "remotion";\nexport const x = (f: number) => interpolate(f, [0, 30, 20], [0, 1, 1]);\n`);
+    await writeFile(join(dir, "notes.md"), "not source");
+    const child = spawn(process.execPath, [cli, "lint", dir], { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    child.stdout.on("data", (c) => { out += c; });
+    const code = await new Promise<number | null>((ok) => child.on("close", ok));
+    assert.equal(code, 1);
+    assert.match(out, /Bad\.tsx:2:\d+ error \[creative-lint\/interpolate-strictly-increasing\]/);
+    assert.match(out, /1 file\(s\), 1 problem\(s\): 1 error\(s\)/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -340,3 +340,20 @@ test("flash/freeze ignore a right-aligned counter, a coin spinning edge-on, fast
   a.kind = "text"; b.kind = "text";
   assert.deepEqual(runRules(timeline([counter, coin, card, a, b], 40), {}, ["freeze-frame", "flash-frame"]), []);
 });
+
+test("render-error: a composition that threw is an error, and its blank frames are not reported", () => {
+  const a = track("a", 30, () => ({ x: 100, y: 100 }));
+  const tl = { ...timeline([a], 60), pageErrors: ["Cannot read properties of undefined"] };
+  const out = runRules(tl, {}, ["blank-frames"]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0]!.rule, "render-error");
+  assert.equal(out[0]!.severity, "error");
+  assert.match(out[0]!.message, /Cannot read properties/);
+});
+
+test("render-error: a video with no elements is an error instead of a blank-frames warning", () => {
+  const out = runRules(timeline([], 60));
+  assert.deepEqual(out.map((f) => [f.rule, f.severity]), [["render-error", "error"]]);
+  // one scene alone may hold nothing tracked
+  assert.deepEqual(runRules({ ...timeline([], 60), partial: true }).filter((f) => f.rule === "render-error"), []);
+});

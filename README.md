@@ -42,13 +42,16 @@ npm install
 npm run build
 ```
 
-Requirements: Node 20 or newer (HyperFrames projects were verified on Node 22.12), and a Chromium: Remotion's cached
+Requirements: Node 20.19+, 22.13+ or 24+ (some ESLint dependencies need those; Node 22.12 also runs and HyperFrames projects were verified on it, but npm prints an EBADENGINE warning), and a Chromium: Remotion's cached
 `chrome-headless-shell` in the project, or an installed Chrome or Edge.
 
 ## Quick start
 
 ```sh
-# check a Remotion composition, or a whole HyperFrames video
+# 1. code rules on Remotion source (seconds, no browser)
+node <path-to>/creative-lint/dist/cli.js lint <projectDir>/src
+
+# 2. frame probe: a Remotion composition, or a whole HyperFrames video
 node <path-to>/creative-lint/dist/cli.js <projectDir> --composition <id>
 node <path-to>/creative-lint/dist/cli.js <hyperframesProjectDir>
 
@@ -56,7 +59,10 @@ node <path-to>/creative-lint/dist/cli.js <hyperframesProjectDir>
 node <path-to>/creative-lint/dist/cli.js watch <projectDir> --out <projectDir>/.creative-lint/latest.json
 ```
 
-Exit code 1 when any error-severity finding exists. Agent setup is under [Feedback after edits](#feedback-after-edits).
+Run both: `lint` checks the code rules only and the frame probe checks the frame rules only. Exit code 1 when any
+error-severity finding exists. A composition that throws while rendering, or shows nothing, is reported as a
+`render-error` finding with exit code 1, never as a pass. Progress lines go to stderr only on an interactive
+terminal (`--verbose` forces them). Agent setup is under [Feedback after edits](#feedback-after-edits).
 
 ## How it compares
 
@@ -154,6 +160,11 @@ creative-lint check timeline.json [--rules off-canvas-at-rest,linear-motion] [--
 | `match-cut-continuity` | warning | declared matching elements jump in position, reset momentum, or change velocity across a cut |
 | `unsettled-at-cut` | warning | an element disappears while its recent motion is still settling; this observes motion, not spring parameters |
 | `jitter` | warning, error when the cause is proven | repeated frame-to-frame direction flips. When a wall-clock animation runs on the element or a parent during the flips, the second writer is named and it becomes an error; otherwise the message says the cause is in the frame code |
+
+
+One guard sits outside the rules: when the composition throws while rendering, or no element appears on any frame,
+the probe reports a single `render-error` (error) with the thrown message instead of a misleading `blank-frames`, and
+the exit code is 1. It runs even with `--rules`.
 
 ### Annotations (optional)
 

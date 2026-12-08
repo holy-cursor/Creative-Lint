@@ -77,6 +77,8 @@ const TRACKED_PROPS = new Set(["x", "y", "xPercent", "yPercent", "scale", "scale
 
 export class HyperframesSession {
   private index: HtmlIndex;
+  /** Uncaught page errors since the current probe's page load finished. */
+  private pageErrors: string[] = [];
   private ready = false;
   private constructor(
     private projectDir: string,
@@ -98,8 +100,9 @@ export class HyperframesSession {
     const { server, port } = await serve(dir, html);
     const browser = await launch(dir);
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    page.on("pageerror", (e) => log(`page error: ${e.message}`));
-    return new HyperframesSession(dir, compile, html, browser, server, port, page, log);
+    const session = new HyperframesSession(dir, compile, html, browser, server, port, page, log);
+    page.on("pageerror", (e) => { log(`page error: ${e.message}`); session.pageErrors.push(e.message); });
+    return session;
   }
 
   /** Recompile after a source change. The next probe reloads the page. */
@@ -159,6 +162,7 @@ export class HyperframesSession {
   async probe(range: HfProbeRange): Promise<Timeline> {
     // fresh page load each probe: clean element ids, no state from an earlier seek order
     await this.load();
+    this.pageErrors = [];
     const page = this.page;
     const info = await page.evaluate(readPageInfo);
     const comps = info.compositions.map((c) => ({ ...c, fps: info.fps }));
@@ -252,6 +256,7 @@ export class HyperframesSession {
       elements: [...tracks.values()],
     };
     if (tweens.length) tl.tweens = tweens;
+    if (this.pageErrors.length) tl.pageErrors = [...new Set(this.pageErrors)];
     if (!comp.root || range.ownOnly) tl.partial = true;
     return tl;
   }

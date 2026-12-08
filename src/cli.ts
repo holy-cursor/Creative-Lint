@@ -4,6 +4,7 @@
  *   creative-lint probe <projectDir> --composition <id> [--from N] [--to N] [--out timeline.json] [--bundle dir]
  *   creative-lint check <timeline.json> [--json] [--rules a,b]
  *   creative-lint <projectDir> --composition <id> ...   (probe + check)
+ *   creative-lint lint <file|dir>... [--json]            (code rules on source files)
  * Exit code: 1 if any error-severity finding, else 0.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -37,7 +38,8 @@ function parse(argv: string[]): Args {
 }
 
 const USAGE = `usage:
-  creative-lint <projectDir> --composition <id> [--from N] [--to N] [--out timeline.json] [--json]
+  creative-lint lint <file|dir>... [--json]   (the 6 code rules on source files; run this and the frame probe)
+  creative-lint <projectDir> --composition <id> [--from N] [--to N] [--out timeline.json] [--json] [--verbose]
     (HyperFrames projects: --composition is optional, default = the whole video; a scene id checks one scene)
   creative-lint probe <projectDir> --composition <id> --out timeline.json
   creative-lint check <timeline.json> [--json] [--rules off-canvas-at-rest,linear-motion]
@@ -67,6 +69,10 @@ function report(tl: Timeline, findings: Finding[], asJson: boolean): void {
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
+  if (argv[0] === "lint") {
+    const { runLint } = await import("./lint.js");
+    return runLint(argv.slice(1));
+  }
   if (argv[0] === "hook") {
     const { runHook } = await import("./hook.js");
     return runHook(argv.slice(1));
@@ -99,8 +105,11 @@ async function main(): Promise<number> {
   }
   const asJson = args.flags.json === true;
   const only = typeof args.flags.rules === "string" ? args.flags.rules.split(",") : undefined;
+  // Progress only on an interactive terminal (or --verbose): PowerShell turns any stderr from a native
+  // command into a red NativeCommandError block, which makes a passing run look failed. Problems are findings.
+  const progress = !asJson && (process.stderr.isTTY === true || args.flags.verbose === true);
   const log = (m: string) => {
-    if (!asJson) console.error(`[creative-lint] ${m}`);
+    if (progress) console.error(`[creative-lint] ${m}`);
   };
 
   let tl: Timeline;

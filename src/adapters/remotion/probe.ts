@@ -227,6 +227,8 @@ export interface ProbeRange {
  * for the rebundle and the frames, not for Chrome startup.
  */
 export class ProbeSession {
+  /** Uncaught page errors since the current probe started. */
+  private pageErrors: string[] = [];
   private constructor(
     private browser: Browser,
     private server: Server,
@@ -241,7 +243,8 @@ export class ProbeSession {
     const { server, port } = await serve(() => root.dir);
     const browser = await launch(projectDir);
     const page = await browser.newPage();
-    page.on("pageerror", (e) => log(`page error: ${e.message}`));
+    let session: ProbeSession | undefined;
+    page.on("pageerror", (e) => { log(`page error: ${e.message}`); session?.pageErrors.push(e.message); });
     await page.addInitScript(
       ({ port }) => {
         const w = window as any;
@@ -265,7 +268,8 @@ export class ProbeSession {
       },
       { port },
     );
-    return new ProbeSession(browser, server, port, root, page, log);
+    session = new ProbeSession(browser, server, port, root, page, log);
+    return session;
   }
 
   /** Point the session at a new bundle (after a rebuild). The next probe reloads the page. */
@@ -286,6 +290,7 @@ export class ProbeSession {
 
   async probe(range: ProbeRange): Promise<Timeline> {
     const page = this.page;
+    this.pageErrors = [];
     // fresh page load each probe: new bundle, clean element ids
     await page.goto(`http://127.0.0.1:${this.port}/index.html`);
     await page.waitForFunction(() => typeof (window as any).getStaticCompositions === "function", null, { timeout: 60000 });
@@ -363,6 +368,7 @@ export class ProbeSession {
       durationInFrames: comp.durationInFrames,
       frames,
       elements: [...tracks.values()],
+      ...(this.pageErrors.length ? { pageErrors: [...new Set(this.pageErrors)] } : {}),
     };
   }
 

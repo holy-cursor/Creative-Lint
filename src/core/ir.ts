@@ -105,6 +105,8 @@ export interface Timeline {
   /** Frames actually probed, in order. Rules assume a stride of 1 between consecutive entries. */
   frames: number[];
   elements: ElementTrack[];
+  /** Uncaught errors the page threw while the frames were probed (the video crashed while rendering). */
+  pageErrors?: string[];
 }
 
 export type Severity = "error" | "warning";

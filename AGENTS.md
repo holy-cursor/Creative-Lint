@@ -10,14 +10,22 @@ git clone https://github.com/holy-cursor/Creative-Lint.git creative-lint
 cd creative-lint && npm install && npm run build
 ```
 
-Needs Node 20+ and Chrome or Edge (or Remotion's cached chrome-headless-shell in the project).
+Needs Node 20.19+, 22.13+ or 24+ and Chrome or Edge (or Remotion's cached chrome-headless-shell in the project).
 Below, `CL` means `node <absolute path to this checkout>/dist/cli.js`. Not on npm yet: do not run `npx creative-lint`.
 
 ## 2. Check a project
 
-- Remotion: `CL <projectDir> --composition <id>` (add `--from N --to N` for a frame range).
-- HyperFrames (index.html with `data-composition-id`): `CL <projectDir>` for the whole video, `--composition <sceneId>` for one scene.
-- Add `--json` for structured output. Exit code 1 means at least one error.
+Two steps, and you need both: they catch different bugs.
+
+1. Code rules (Remotion source): `CL lint <projectDir>/src`. Reads the code only, in seconds. Finds bad
+   `interpolate` ranges, hardcoded fps, eased stops between moves, Series duration mismatches.
+2. Frame probe: steps through every frame in headless Chrome. Finds motion and layout bugs.
+   - Remotion: `CL <projectDir> --composition <id>` (add `--from N --to N` for a frame range).
+   - HyperFrames (index.html with `data-composition-id`): `CL <projectDir>` for the whole video, `--composition <sceneId>` for one scene.
+
+Both take `--json`. Exit code 1 means at least one error. Progress lines are printed only on an interactive
+terminal (add `--verbose` to force them). A `render-error` finding means the composition threw or showed
+nothing: fix that first, since no other frame finding can be trusted until it renders.
 
 ## 3. Read a finding
 
@@ -41,6 +49,7 @@ Below, `CL` means `node <absolute path to this checkout>/dist/cli.js`. Not on np
 - cursor-click: rest the cursor on its target long enough to read.
 - tween-conflict: start the second tween when the first ends, or merge them.
 - tween-waypoint-stop: make it one tween, or ease-in then ease-out across the seam.
+- render-error: the composition crashed while rendering (the message has the error) or rendered nothing. Fix it, re-run.
 - Code rules (interpolate-*, no-hardcoded-fps, eased-waypoint-stop, series-duration-mismatch): follow the message.
 
 ## 5. Resolve every finding, warnings included
