@@ -440,6 +440,12 @@ to the agent after each edit. See [AGENTS.md](AGENTS.md) for the short path an a
 No. It makes no taste calls: pacing, size, style and story are left to people. It removes the mechanical bugs so
 the review can be about the work.
 
+**My pipeline gives me technically correct video with bad pacing. Can a linter help?**
+Partly, and it is worth knowing which part. There is no reading-time check and no retention heuristic here. But
+several faults that read as bad pacing are mechanical, not taste: stutters, stops mid-move, constant-speed motion,
+animations that queue instead of overlapping, and elements cut away while still settling. Those have rules.
+[PACING.md](PACING.md) sets out the split and which rule catches what.
+
 **What does it not catch?**
 Anything that needs pixels (colour, contrast, image content), audio, and taste. See [Limits](#limits).
 
